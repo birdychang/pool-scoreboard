@@ -209,7 +209,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
         <div class="stepval" id="pts2Val">50</div>
         <button id="pts2Plus">+</button>
       </div>
-      <div class="hint">Handicap 讓分： set different targets, e.g. 50 vs 40.</div>
+      <div class="hint">Handicap: set different targets, e.g. 50 vs 40.</div>
     </div>
   </div>
 
@@ -282,7 +282,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
       <div class="pname" id="sName1">Player 1</div>
       <div class="pscore" id="sScore1">0</div>
       <div class="pinfo" id="sInfo1"></div>
-      <div class="racklbl">THIS RACK 本盤</div>
+      <div class="racklbl">THIS RACK</div>
       <div class="scorebtns">
         <button class="minusbtn" id="rMinus1">−</button>
         <div class="rackcount" id="rCount1">0</div>
@@ -297,7 +297,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
       <div class="pname" id="sName2">Player 2</div>
       <div class="pscore" id="sScore2">0</div>
       <div class="pinfo" id="sInfo2"></div>
-      <div class="racklbl">THIS RACK 本盤</div>
+      <div class="racklbl">THIS RACK</div>
       <div class="scorebtns">
         <button class="minusbtn" id="rMinus2">−</button>
         <div class="rackcount" id="rCount2">0</div>
@@ -311,7 +311,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   </div>
 
   <div class="turnbar" id="turnLbl"></div>
-  <button id="btnCommit" class="hidden">Rack complete — add to totals 加總 → next rack</button>
+  <button id="btnCommit" class="hidden">Rack complete — add to totals, next rack</button>
 
   <div class="toolbar">
     <button id="btnUndo141">↩ Undo</button>
@@ -320,7 +320,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   </div>
 
   <div id="sheetWrap">
-    <div class="sheetTitle">SCORESHEET 計分表</div>
+    <div class="sheetTitle">SCORESHEET</div>
     <table id="sheetTable"></table>
   </div>
 </div>
@@ -562,12 +562,12 @@ function renderRace(){
 }
 
 /* ================= 14.1 straight pool =================
-   Taiwan pool-hall model: score by the rack （盤）.
+   Taiwan pool-hall model: score by the rack.
    Each rack, both players count balls pocketed this rack;
    the two counts sum to at most 14. When the rack ends,
    rack balls minus that rack's foul deductions are added
    to the totals, then re-rack. Handicap = different target
-   per player （讓分）. Opening break foul −2. */
+   per player (handicap). Opening break foul −2. */
 function snap141(){
   return { total1:S.total1, total2:S.total2, rack1:S.rack1, rack2:S.rack2,
            ded1:S.ded1, ded2:S.ded2, marks1:S.marks1.slice(), marks2:S.marks2.slice(),
@@ -713,8 +713,8 @@ function render141(){
   $("breakFoul2").classList.toggle("hidden", !S.breakShot || S.done);
   $("btnCommit").classList.toggle("hidden", S.done || rackSum() !== 14);
   $("turnLbl").textContent = S.done ? "" :
-    S.breakShot ? "▶ Opening break 開球" :
-    rackSum() === 14 ? "Rack complete — 排球" :
+    S.breakShot ? "▶ Opening break" :
+    rackSum() === 14 ? "Rack complete" :
     `${rackSum()} / 14 this rack`;
   renderSheet();
   renderClock();
