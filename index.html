@@ -76,11 +76,17 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 .badge.brk{background:var(--gold);color:#20301f}
 .badge.need{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:400}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.scorebtns{display:flex;gap:8px;margin-top:10px;width:100%;max-width:320px}
 .addbtn{
-  margin-top:10px;width:100%;max-width:280px;padding:16px 0;font-size:20px;font-weight:800;letter-spacing:1px;
+  flex:1;padding:16px 0;font-size:20px;font-weight:800;letter-spacing:1px;
   border:none;border-radius:14px;background:var(--gold);color:#20301f;
 }
 .addbtn:active{transform:scale(.97)}
+.minusbtn{
+  width:64px;padding:16px 0;font-size:24px;font-weight:800;border-radius:14px;
+  background:var(--card);border:1px solid var(--line);color:var(--ink);
+}
+.minusbtn:active{background:rgba(255,255,255,.12)}
 .toolbar{display:flex;gap:8px;margin-top:10px}
 .toolbar button{
   flex:1;padding:13px 0;font-size:15px;border-radius:12px;background:var(--card);
@@ -161,13 +167,19 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
       <div class="pname" id="name1">Player 1</div>
       <div class="pscore" id="score1">0</div>
       <div class="badges" id="badges1"></div>
-      <button class="addbtn" id="add1">+1 Rack won</button>
+      <div class="scorebtns">
+        <button class="minusbtn" id="minus1">−</button>
+        <button class="addbtn" id="add1">+1 Rack won</button>
+      </div>
     </div>
     <div class="panel" id="panel2">
       <div class="pname" id="name2">Player 2</div>
       <div class="pscore" id="score2">0</div>
       <div class="badges" id="badges2"></div>
-      <button class="addbtn" id="add2">+1 Rack won</button>
+      <div class="scorebtns">
+        <button class="minusbtn" id="minus2">−</button>
+        <button class="addbtn" id="add2">+1 Rack won</button>
+      </div>
     </div>
   </div>
 
@@ -199,6 +211,7 @@ const $ = id => document.getElementById(id);
 const LS_KEY = "poolScoreboardV1";
 let S = null;
 let timerId = null;
+let wakeLock = null;
 
 /* ---------- helpers ---------- */
 function segInit(elId, cb){
@@ -219,6 +232,19 @@ function fmtTime(ms){
 }
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadSaved(){ try{ const r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
+
+/* ---------- keep screen awake ---------- */
+async function keepAwake(){
+  try{
+    if("wakeLock" in navigator && !wakeLock){
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+  }catch(e){ wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if(document.visibilityState === "visible" && !$("game").classList.contains("hidden")) keepAwake();
+});
 
 /* ---------- setup ---------- */
 let raceTo = 5, breakRule = "alt", firstBreak = "p1";
@@ -252,17 +278,44 @@ $("startBtn").onclick = () => {
 /* ---------- scoring ---------- */
 function snap(){ return { s1:S.s1, s2:S.s2, breaker:S.breaker, rack:S.rack, seq:S.seq.slice() }; }
 
+// breaker and rack number are derived from the rack history,
+// so +1 / −1 / undo always stay consistent
+function computeBreaker(){
+  if(S.breakRule === "winner"){
+    if(!S.seq.length) return S.firstBreak;
+    return S.seq[S.seq.length - 1] === 1 ? "p1" : "p2";
+  }
+  const other = S.firstBreak === "p1" ? "p2" : "p1";
+  return S.seq.length % 2 === 0 ? S.firstBreak : other;
+}
+function syncRack(){
+  S.rack = S.seq.length + (S.done ? 0 : 1);
+  S.breaker = computeBreaker();
+}
+
 function score(side){  // side: "p1" | "p2"
   if(S.done) return;
   S.hist.push(snap());
   if(side === "p1") S.s1++; else S.s2++;
   S.seq.push(side === "p1" ? 1 : 2);
   const sc = side === "p1" ? S.s1 : S.s2;
-  if(sc >= S.raceTo){
-    S.done = true; save(); render(); showWin(side); return;
+  if(sc >= S.raceTo) S.done = true;
+  syncRack();
+  save(); render();
+  if(S.done) showWin(side);
+}
+
+function minus(side){  // take one rack off this player's score
+  if(S.done) return;
+  const sc = side === "p1" ? S.s1 : S.s2;
+  if(sc <= 0) return;
+  S.hist.push(snap());
+  if(side === "p1") S.s1--; else S.s2--;
+  const n = side === "p1" ? 1 : 2;
+  for(let i = S.seq.length - 1; i >= 0; i--){
+    if(S.seq[i] === n){ S.seq.splice(i, 1); break; }
   }
-  S.breaker = (S.breakRule === "winner") ? side : (S.breaker === "p1" ? "p2" : "p1");
-  S.rack++;
+  syncRack();
   save(); render();
 }
 
@@ -286,10 +339,10 @@ function resetRacks(){
 function swapSides(){
   const t = S.n1; S.n1 = S.n2; S.n2 = t;
   const s = S.s1; S.s1 = S.s2; S.s2 = s;
-  S.breaker = S.breaker === "p1" ? "p2" : "p1";
   S.firstBreak = S.firstBreak === "p1" ? "p2" : "p1";
   S.seq = S.seq.map(x => x === 1 ? 2 : 1);
   S.hist = []; // history cleared after swap to keep undo consistent
+  syncRack();
   save(); render();
 }
 
@@ -300,6 +353,7 @@ function showGame(){
   $("winOverlay").classList.add("hidden");
   $("inP1").value = S.n1; $("inP2").value = S.n2;
   render();
+  keepAwake();
   clearInterval(timerId);
   timerId = setInterval(renderClock, 1000);
 }
@@ -312,7 +366,8 @@ function showSetup(){
 
 function renderClock(){
   if(!S) return;
-  $("rackLbl").textContent = `Rack ${S.rack} · ⏱ ${fmtTime(Date.now() - S.t0)}`;
+  $("rackLbl").textContent =
+    `Rack ${S.rack} · ⏱ ${fmtTime(Date.now() - S.t0)}${wakeLock ? " · ☀ screen on" : ""}`;
 }
 
 function badgesHTML(side){
@@ -344,6 +399,8 @@ function showWin(side){
 
 $("add1").onclick = () => score("p1");
 $("add2").onclick = () => score("p2");
+$("minus1").onclick = () => minus("p1");
+$("minus2").onclick = () => minus("p2");
 $("btnUndo").onclick = undo;
 $("btnReset").onclick = resetRacks;
 $("btnSwap").onclick = swapSides;
