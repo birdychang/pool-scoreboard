@@ -135,8 +135,8 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   <div class="field">
     <label>BREAK RULE</label>
     <div class="radio-row" id="breakRuleSeg">
-      <button data-v="alt" class="on">Alternate break</button>
-      <button data-v="winner">Winner breaks</button>
+      <button data-v="alt">Alternate break</button>
+      <button data-v="winner" class="on">Winner breaks</button>
     </div>
   </div>
   <div class="field">
@@ -247,7 +247,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- setup ---------- */
-let raceTo = 5, breakRule = "alt", firstBreak = "p1";
+let raceTo = 5, breakRule = "winner", firstBreak = "p1";
 function renderRaceVal(){ $("raceVal").textContent = raceTo; }
 $("raceMinus").onclick = () => { raceTo = Math.max(1, raceTo - 1); renderRaceVal(); };
 $("racePlus").onclick = () => { raceTo = Math.min(25, raceTo + 1); renderRaceVal(); };
