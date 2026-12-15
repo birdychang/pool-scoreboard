@@ -26,6 +26,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 #setup .sub{color:var(--dim);font-size:14px;margin:0 0 22px}
 .field{margin-bottom:18px}
 .field label{display:block;font-size:13px;color:var(--dim);margin-bottom:8px;letter-spacing:1px}
+.field .hint{font-size:12px;color:var(--dim);margin-top:6px}
 .field input[type=text],.field input[type=number]{
   width:100%;font-size:20px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
   background:var(--card);color:var(--ink);outline:none;
@@ -110,11 +111,23 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 .corrbtn:active{background:rgba(255,255,255,.12)}
 .turnbar{text-align:center;font-size:16px;font-weight:700;color:var(--gold);padding:10px 0 2px;min-height:26px}
 .controls{display:flex;gap:8px;margin-top:8px}
-.controls button{border-radius:14px;font-size:18px;font-weight:800;padding:18px 0}
+.controls button{border-radius:14px;font-size:17px;font-weight:800;padding:18px 0}
 #btnBall{flex:2;border:none;background:var(--gold);color:#20301f}
 #btnBall:active{transform:scale(.97)}
-#btnFoul,#btnEnd{flex:1;background:var(--card);border:1px solid var(--line);color:var(--ink)}
-#btnFoul:active,#btnEnd:active{background:rgba(255,255,255,.12)}
+#btnFoul,#btnEnd,#btnBreakFoul{flex:1;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+#btnFoul:active,#btnEnd:active,#btnBreakFoul:active{background:rgba(255,255,255,.12)}
+
+/* scoresheet */
+#sheetWrap{margin-top:16px}
+.sheetTitle{font-size:13px;color:var(--dim);letter-spacing:2px;margin-bottom:6px}
+#sheetTable{width:100%;border-collapse:collapse;font-size:14px}
+#sheetTable th,#sheetTable td{border:1px solid var(--line);padding:6px 8px;text-align:center}
+#sheetTable th{color:var(--gold);background:rgba(255,255,255,.04)}
+#sheetTable td.inn{color:var(--dim);width:44px}
+#sheetTable td .tot{font-weight:800;color:#fff}
+#sheetTable td .fm{color:var(--red);font-weight:700}
+#sheetTable td.live{background:rgba(232,193,90,.12)}
+#sheetTable td.empty{color:rgba(255,255,255,.18)}
 
 /* ---------- win overlay ---------- */
 #winOverlay{position:fixed;inset:0;background:rgba(4,14,10,.92);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
@@ -170,12 +183,21 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 
   <div id="straightFields" class="hidden">
     <div class="field">
-      <label>RACE TO (POINTS)</label>
+      <label>PLAYER 1 RACE TO (POINTS)</label>
       <div class="stepper">
-        <button id="ptsMinus">−</button>
-        <div class="stepval" id="ptsVal">100</div>
-        <button id="ptsPlus">+</button>
+        <button id="pts1Minus">−</button>
+        <div class="stepval" id="pts1Val">50</div>
+        <button id="pts1Plus">+</button>
       </div>
+    </div>
+    <div class="field">
+      <label>PLAYER 2 RACE TO (POINTS)</label>
+      <div class="stepper">
+        <button id="pts2Minus">−</button>
+        <div class="stepval" id="pts2Val">50</div>
+        <button id="pts2Plus">+</button>
+      </div>
+      <div class="hint">Handicap 讓分： set different targets, e.g. 50 vs 40.</div>
     </div>
   </div>
 
@@ -237,7 +259,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   <div class="topbar">
     <button class="iconbtn" id="btnHome141">‹ Setup</button>
     <div class="mid">
-      <div class="raceLbl" id="raceLbl141">14.1 · RACE TO 100</div>
+      <div class="raceLbl" id="raceLbl141">14.1 · RACE TO 50</div>
       <div class="rackLbl" id="rackLbl141">Rack 1 · 15 balls · ⏱ 00:00</div>
     </div>
     <button class="iconbtn" id="btnSwap141">⇄ Swap</button>
@@ -261,6 +283,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
   <div class="turnbar" id="turnLbl"></div>
   <div class="controls">
     <button id="btnBall">+1 Ball</button>
+    <button id="btnBreakFoul">Break foul −2</button>
     <button id="btnFoul">Foul −1</button>
     <button id="btnEnd">End inning</button>
   </div>
@@ -269,6 +292,11 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
     <button id="btnUndo141">↩ Undo</button>
     <button id="btnReset141">🔄 Reset</button>
     <button id="btnNew141">🏁 New match</button>
+  </div>
+
+  <div id="sheetWrap">
+    <div class="sheetTitle">SCORESHEET 計分表</div>
+    <table id="sheetTable"></table>
   </div>
 </div>
 
@@ -314,6 +342,7 @@ function fmtTime(ms){
   const p = n => String(n).padStart(2,"0");
   return h > 0 ? `${p(h)}:${p(m)}:${p(ss)}` : `${p(m)}:${p(ss)}`;
 }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
 function loadSaved(){ try{ const r = localStorage.getItem(LS_KEY); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
 
@@ -331,7 +360,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /* ---------- setup ---------- */
-let mode = "race", raceTo = 5, target = 100, breakRule = "winner", firstBreak = "p1";
+let mode = "race", raceTo = 5, target1 = 50, target2 = 50, breakRule = "winner", firstBreak = "p1";
 function applyMode(m){
   mode = m;
   segSet("modeSeg", m);
@@ -346,10 +375,12 @@ function renderRaceVal(){ $("raceVal").textContent = raceTo; }
 $("raceMinus").onclick = () => { raceTo = Math.max(1, raceTo - 1); renderRaceVal(); };
 $("racePlus").onclick = () => { raceTo = Math.min(25, raceTo + 1); renderRaceVal(); };
 renderRaceVal();
-function renderPtsVal(){ $("ptsVal").textContent = target; }
-$("ptsMinus").onclick = () => { target = Math.max(10, target - 5); renderPtsVal(); };
-$("ptsPlus").onclick = () => { target = Math.min(300, target + 5); renderPtsVal(); };
-renderPtsVal();
+function renderPtsVals(){ $("pts1Val").textContent = target1; $("pts2Val").textContent = target2; }
+$("pts1Minus").onclick = () => { target1 = Math.max(10, target1 - 5); renderPtsVals(); };
+$("pts1Plus").onclick = () => { target1 = Math.min(300, target1 + 5); renderPtsVals(); };
+$("pts2Minus").onclick = () => { target2 = Math.max(10, target2 - 5); renderPtsVals(); };
+$("pts2Plus").onclick = () => { target2 = Math.min(300, target2 + 5); renderPtsVals(); };
+renderPtsVals();
 segInit("breakRuleSeg", v => breakRule = v);
 segInit("firstBreakSeg", v => firstBreak = v);
 
@@ -358,10 +389,15 @@ segInit("firstBreakSeg", v => firstBreak = v);
   const sv = loadSaved();
   if(sv && !sv.done){
     if(!sv.mode) sv.mode = "race";
+    if(sv.mode === "straight"){
+      if(sv.target1 === undefined){ sv.target1 = sv.target || 50; sv.target2 = sv.target || 50; }
+      if(!sv.sheet1){ sv.sheet1 = []; sv.sheet2 = []; }
+      if(sv.breakShot === undefined) sv.breakShot = (sv.pocketed === 0 && sv.innings === 0);
+    }
     const b = $("continueBtn");
     b.classList.remove("hidden");
     b.textContent = sv.mode === "straight"
-      ? `Resume 14.1: ${sv.n1} ${sv.s1}–${sv.s2} ${sv.n2} (to ${sv.target})`
+      ? `Resume 14.1: ${sv.n1} ${sv.s1}–${sv.s2} ${sv.n2} (to ${sv.target1}/${sv.target2})`
       : `Resume: ${sv.n1} ${sv.s1}–${sv.s2} ${sv.n2} (Race to ${sv.raceTo})`;
     b.onclick = () => { S = sv; showGame(); };
   }
@@ -371,10 +407,11 @@ $("startBtn").onclick = () => {
   const n1 = $("inP1").value.trim() || "Player 1";
   const n2 = $("inP2").value.trim() || "Player 2";
   if(mode === "straight"){
-    S = { mode, n1, n2, target, firstBreak,
+    S = { mode, n1, n2, target1, target2, firstBreak,
           s1:0, s2:0, active:firstBreak, run:0,
           high1:0, high2:0, fouls1:0, fouls2:0,
           pocketed:0, rackBase:0, rackNum:1, innings:0,
+          breakShot:true, sheet1:[], sheet2:[],
           hist:[], t0:Date.now(), done:false };
   }else{
     S = { mode, n1, n2, raceTo, breakRule, firstBreak,
@@ -418,7 +455,8 @@ function showWin(side){
   const nm = side === "p1" ? S.n1 : S.n2;
   $("winName").textContent = `${nm} wins!`;
   if(S.mode === "straight"){
-    $("winScore").textContent = `${S.n1} ${S.s1} – ${S.s2} ${S.n2} · 14.1 to ${S.target}`;
+    const tgt = S.target1 === S.target2 ? `to ${S.target1}` : `to ${S.target1}/${S.target2}`;
+    $("winScore").textContent = `${S.n1} ${S.s1} – ${S.s2} ${S.n2} · 14.1 ${tgt}`;
     $("winTime").textContent =
       `Time ${fmtTime(Date.now() - S.t0)} · High runs ${S.high1} / ${S.high2} · ${S.innings} innings`;
   }else{
@@ -491,39 +529,76 @@ function renderRace(){
   renderClock();
 }
 
-/* ================= 14.1 straight pool ================= */
+/* ================= 14.1 straight pool =================
+   Taiwan pool-hall model: race to points (usually 50),
+   handicap = different target per player （讓分）,
+   opening break foul −2 (not counted toward 3 fouls),
+   inning-by-inning scoresheet （計分表）. */
 function ballsLeft(){
   return 15 - ((S.pocketed - S.rackBase) % 14);
 }
 function snap141(){
   return { s1:S.s1, s2:S.s2, active:S.active, run:S.run,
            high1:S.high1, high2:S.high2, fouls1:S.fouls1, fouls2:S.fouls2,
-           pocketed:S.pocketed, rackBase:S.rackBase, rackNum:S.rackNum, innings:S.innings };
+           pocketed:S.pocketed, rackBase:S.rackBase, rackNum:S.rackNum,
+           innings:S.innings, breakShot:S.breakShot,
+           sheet1:S.sheet1.slice(), sheet2:S.sheet2.slice() };
 }
 function endRun(){
   if(S.active === "p1") S.high1 = Math.max(S.high1, S.run);
   else S.high2 = Math.max(S.high2, S.run);
   S.run = 0;
 }
+function sheetPush(pts, foulMark){
+  const entry = { pts, foul:foulMark, total: S.active === "p1" ? S.s1 : S.s2 };
+  if(S.active === "p1") S.sheet1.push(entry); else S.sheet2.push(entry);
+}
 
 function ball(){
   if(S.done) return;
   S.hist.push(snap141());
+  S.breakShot = false;
   if(S.active === "p1"){ S.s1++; S.fouls1 = 0; } else { S.s2++; S.fouls2 = 0; }
   S.run++;
   S.pocketed++;
   if((S.pocketed - S.rackBase) % 14 === 0) S.rackNum++; // 14 down, re-rack
   const sc = S.active === "p1" ? S.s1 : S.s2;
-  if(sc >= S.target){ S.done = true; endRun(); }
+  const tgt = S.active === "p1" ? S.target1 : S.target2;
+  if(sc >= tgt){
+    S.done = true;
+    sheetPush(S.run, "");
+    endRun();
+    S.innings++;
+  }
   save(); render();
   if(S.done) showWin(S.active);
+}
+
+function breakFoul(){
+  // opening break foul: −2, does not count toward three consecutive fouls.
+  // Breaker stays to re-break; if opponent accepts the table, tap End inning.
+  if(S.done || !S.breakShot) return;
+  S.hist.push(snap141());
+  if(S.active === "p1") S.s1 -= 2; else S.s2 -= 2;
+  sheetPush(0, "BF");
+  save(); render();
 }
 
 function foul(){
   if(S.done) return;
   S.hist.push(snap141());
+  const runPts = S.run;
   endRun();
   S.innings++;
+  if(S.breakShot){
+    // foul on the break shot (e.g. scratch): −1, not counted toward 3 fouls
+    S.breakShot = false;
+    if(S.active === "p1") S.s1--; else S.s2--;
+    sheetPush(runPts, "F");
+    S.active = S.active === "p1" ? "p2" : "p1";
+    save(); render();
+    return;
+  }
   if(S.active === "p1"){ S.s1--; S.fouls1++; } else { S.s2--; S.fouls2++; }
   const f = S.active === "p1" ? S.fouls1 : S.fouls2;
   if(f >= 3){
@@ -531,8 +606,11 @@ function foul(){
     if(S.active === "p1"){ S.s1 -= 15; S.fouls1 = 0; } else { S.s2 -= 15; S.fouls2 = 0; }
     S.rackBase = S.pocketed;
     S.rackNum++;
+    S.breakShot = true;
+    sheetPush(runPts, "3F");
     // active player stays at the table to break
   }else{
+    sheetPush(runPts, "F");
     S.active = S.active === "p1" ? "p2" : "p1";
   }
   save(); render();
@@ -541,8 +619,11 @@ function foul(){
 function endInning(){
   if(S.done) return;
   S.hist.push(snap141());
+  const runPts = S.run;
   endRun();
   S.innings++;
+  S.breakShot = false;
+  sheetPush(runPts, "");
   S.active = S.active === "p1" ? "p2" : "p1";
   save(); render();
 }
@@ -560,9 +641,11 @@ function minus141(side){
 function info141(side){
   const high = side === "p1" ? S.high1 : S.high2;
   const fouls = side === "p1" ? S.fouls1 : S.fouls2;
+  const tgt = side === "p1" ? S.target1 : S.target2;
   let h = "";
   if(S.active === side && !S.done) h += `<span class="run">Run ${S.run}</span> · `;
   h += `High ${high}`;
+  if(S.target1 !== S.target2) h += ` · to ${tgt}`;
   if(fouls > 0){
     const dots = "●".repeat(fouls) + "○".repeat(3 - fouls);
     h += fouls === 2
@@ -572,8 +655,30 @@ function info141(side){
   return h;
 }
 
+function sheetCell(entry, live){
+  if(live) return `<td class="live">${S.run} <span class="tot">→ ${S.active === "p1" ? S.s1 : S.s2}</span></td>`;
+  if(!entry) return `<td class="empty">·</td>`;
+  const fm = entry.foul ? ` <span class="fm">${entry.foul}</span>` : "";
+  return `<td>${entry.pts}${fm} <span class="tot">→ ${entry.total}</span></td>`;
+}
+
+function renderSheet(){
+  const rows = Math.max(S.sheet1.length, S.sheet2.length) + (S.done ? 0 : 1);
+  let h = `<tr><th>Inn</th><th>${esc(S.n1)}</th><th>${esc(S.n2)}</th></tr>`;
+  for(let i = 0; i < rows; i++){
+    const live1 = !S.done && S.active === "p1" && i === S.sheet1.length;
+    const live2 = !S.done && S.active === "p2" && i === S.sheet2.length;
+    h += `<tr><td class="inn">${i + 1}</td>` +
+         sheetCell(S.sheet1[i], live1) +
+         sheetCell(S.sheet2[i], live2) + `</tr>`;
+  }
+  $("sheetTable").innerHTML = h;
+}
+
 function render141(){
-  $("raceLbl141").textContent = `14.1 · RACE TO ${S.target}`;
+  $("raceLbl141").textContent = S.target1 === S.target2
+    ? `14.1 · RACE TO ${S.target1}`
+    : `14.1 · ${S.target1} vs ${S.target2}`;
   $("sName1").textContent = S.n1; $("sName2").textContent = S.n2;
   $("sScore1").textContent = S.s1; $("sScore2").textContent = S.s2;
   $("sInfo1").innerHTML = info141("p1");
@@ -581,7 +686,10 @@ function render141(){
   $("sPanel1").classList.toggle("active", S.active === "p1" && !S.done);
   $("sPanel2").classList.toggle("active", S.active === "p2" && !S.done);
   const nm = S.active === "p1" ? S.n1 : S.n2;
-  $("turnLbl").textContent = S.done ? "" : `▶ ${nm}'s inning`;
+  $("turnLbl").textContent = S.done ? "" :
+    (S.breakShot ? `▶ ${nm} to break` : `▶ ${nm}'s inning`);
+  $("btnBreakFoul").classList.toggle("hidden", !S.breakShot || S.done);
+  renderSheet();
   renderClock();
 }
 
@@ -599,7 +707,8 @@ function resetMatch(){
   if(!confirm("Reset scores and restart this match?")) return;
   if(S.mode === "straight"){
     Object.assign(S, { s1:0, s2:0, active:S.firstBreak, run:0, high1:0, high2:0,
-      fouls1:0, fouls2:0, pocketed:0, rackBase:0, rackNum:1, innings:0, hist:[], done:false });
+      fouls1:0, fouls2:0, pocketed:0, rackBase:0, rackNum:1, innings:0,
+      breakShot:true, sheet1:[], sheet2:[], hist:[], done:false });
   }else{
     Object.assign(S, { s1:0, s2:0, breaker:S.firstBreak, rack:1, seq:[], hist:[], done:false });
   }
@@ -615,6 +724,8 @@ function swapSides(){
   if(S.mode === "straight"){
     const h = S.high1; S.high1 = S.high2; S.high2 = h;
     const f = S.fouls1; S.fouls1 = S.fouls2; S.fouls2 = f;
+    const tg = S.target1; S.target1 = S.target2; S.target2 = tg;
+    const sh = S.sheet1; S.sheet1 = S.sheet2; S.sheet2 = sh;
     S.active = S.active === "p1" ? "p2" : "p1";
   }else{
     S.seq = S.seq.map(x => x === 1 ? 2 : 1);
@@ -636,6 +747,7 @@ $("btnHome").onclick = showSetup;
 $("btnNew").onclick = () => { if(confirm("End this match and go back to setup?")) showSetup(); };
 
 $("btnBall").onclick = ball;
+$("btnBreakFoul").onclick = breakFoul;
 $("btnFoul").onclick = foul;
 $("btnEnd").onclick = endInning;
 $("sMinus1").onclick = () => minus141("p1");
